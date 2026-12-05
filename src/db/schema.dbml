@@ -1,0 +1,98 @@
+
+Project daily_ledger {
+  database_type: 'SQLite'
+  Note: 'Visual reference for src/db/schema.ts, migration version 1. Keep this file in sync with the SQL migrations.'
+}
+
+Table businesses {
+  id text [pk, not null]
+  name text [not null]
+  currency_code text [not null, default: 'INR']
+  created_at text [not null]
+  updated_at text [not null]
+
+  checks {
+    `currency_code GLOB '[A-Z][A-Z][A-Z]'`
+  }
+}
+
+Table daily_ledgers {
+  id text [pk, not null]
+  business_id text [not null]
+  ledger_date text [not null]
+  title text
+  notes text
+  created_at text [not null]
+  updated_at text [not null]
+  revision integer [not null, default: 1]
+  sync_status text [not null, default: 'local']
+  deleted_at text
+
+  checks {
+    `length(ledger_date) = 10 AND ledger_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`
+    `revision > 0`
+    `sync_status IN ('local', 'pending', 'synced')`
+  }
+
+  indexes {
+    (business_id, ledger_date) [unique]
+    (business_id, ledger_date) [name: 'idx_daily_ledgers_business_date']
+  }
+}
+
+Table transactions {
+  id text [pk, not null]
+  ledger_id text [not null]
+  name text [not null, default: '']
+  debit_minor_units integer
+  credit_minor_units integer
+  position integer [not null, default: 0]
+  is_complete integer [not null, default: 0]
+  created_at text [not null]
+  updated_at text [not null]
+  revision integer [not null, default: 1]
+  sync_status text [not null, default: 'local']
+  deleted_at text
+
+  checks {
+    `debit_minor_units IS NULL OR debit_minor_units > 0`
+    `credit_minor_units IS NULL OR credit_minor_units > 0`
+    `position >= 0`
+    `is_complete IN (0, 1)`
+    `revision > 0`
+    `sync_status IN ('local', 'pending', 'synced')`
+    `debit_minor_units IS NULL OR credit_minor_units IS NULL`
+    `is_complete = 0 OR (length(trim(name)) > 0 AND ((debit_minor_units IS NOT NULL AND credit_minor_units IS NULL) OR (debit_minor_units IS NULL AND credit_minor_units IS NOT NULL)))`
+  }
+
+  indexes {
+    (ledger_id, deleted_at, position, created_at) [name: 'idx_transactions_ledger_order']
+    (name) [name: 'idx_transactions_name']
+  }
+}
+
+Table sync_operations {
+  operation_id text [pk, not null]
+  entity_type text [not null]
+  entity_id text [not null, note: 'Polymorphic ID for a ledger or transaction; intentionally has no single-table foreign key.']
+  operation_type text [not null]
+  local_revision integer [not null]
+  queued_at text [not null]
+  retry_count integer [not null, default: 0]
+  last_error text
+
+  checks {
+    `entity_type IN ('ledger', 'transaction')`
+    `operation_type IN ('create', 'update', 'delete')`
+    `local_revision > 0`
+    `retry_count >= 0`
+  }
+
+  indexes {
+    (entity_type, entity_id, operation_type, local_revision) [unique]
+    queued_at [name: 'idx_sync_operations_queue']
+  }
+}
+
+Ref: daily_ledgers.business_id > businesses.id [delete: restrict]
+Ref: transactions.ledger_id > daily_ledgers.id [delete: restrict]

@@ -1,16 +1,23 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Device from "expo-device";
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { ThemedText } from "@/components/themed-text";
+import { ThemedView } from "@/components/themed-view";
+import { WebBadge } from "@/components/web-badge";
+import { BottomTabInset, MaxContentWidth, Spacing } from "@/constants/theme";
+
+import { Link } from "expo-router";
 
 function getDevMenuHint() {
-  if (Platform.OS === 'web') {
+  if (Platform.OS === "web") {
     return <ThemedText type="small">use browser devtools</ThemedText>;
   }
   if (Device.isDevice) {
@@ -20,7 +27,7 @@ function getDevMenuHint() {
       </ThemedText>
     );
   }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  const shortcut = Platform.OS === "android" ? "cmd+m (or ctrl+m)" : "cmd+d";
   return (
     <ThemedText type="small">
       press <ThemedText type="code">{shortcut}</ThemedText>
@@ -29,34 +36,51 @@ function getDevMenuHint() {
 }
 
 export default function HomeScreen() {
+  const [focusInput, setFocusInput] = useState(false);
+  const inputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener("keyboardDidHide", () => {
+      inputRef.current?.blur();
+    });
+
+    return () => subscription.remove();
+  }, []);
+
+  const dismissInput = () => {
+    Keyboard.dismiss();
+    inputRef.current?.blur();
+  };
+
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
+      <Pressable style={styles.dismissibleContent} onPress={dismissInput}>
+        <SafeAreaView style={styles.safeArea}>
+          <ThemedText type="title">Daily Ledger</ThemedText>
+          <ThemedText type="caption">
+            Track your transactions with ease
           </ThemedText>
-        </ThemedView>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
+          <ThemedView style={styles.container}>
+            <ThemedText type="label">Name:</ThemedText>
+            <TextInput
+              ref={inputRef}
+              placeholder="Enter your name"
+              placeholderTextColor="#999999"
+              onFocus={() => setFocusInput(true)}
+              onBlur={() => setFocusInput(false)}
+              style={[styles.textInput, focusInput && styles.textInputFocused]}
+            />
+          </ThemedView>
+          <Link
+            href="/about"
+            style={{ textDecorationLine: "underline", color: "white" }}
+          >
+            About page
+          </Link>
+          {Platform.OS === "web" && <WebBadge />}
+        </SafeAreaView>
+      </Pressable>
     </ThemedView>
   );
 }
@@ -64,35 +88,53 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+    justifyContent: "center",
+    flexDirection: "row",
+  },
+  dismissibleContent: {
+    flex: 1,
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
+    paddingHorizontal: Spacing.xl,
+    alignItems: "center",
+    gap: Spacing.lg,
+    paddingBottom: BottomTabInset + Spacing.lg,
     maxWidth: MaxContentWidth,
   },
   heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    paddingHorizontal: Spacing.xl,
+    gap: Spacing.xl,
   },
   title: {
-    textAlign: 'center',
+    textAlign: "center",
   },
   code: {
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
   },
   stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+    gap: Spacing.lg,
+    alignSelf: "stretch",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.xl,
+    borderRadius: Spacing.xl,
+  },
+  textInput: {
+    color: "white",
+    borderWidth: 1,
+    borderColor: "gray",
+    borderRadius: 16,
+    padding: 8,
+    marginBottom: 16,
+    height: 40,
+    width: "80%",
+    letterSpacing: 0.48,
+    
+  },
+  textInputFocused: {
+    borderColor: "white",
   },
 });
